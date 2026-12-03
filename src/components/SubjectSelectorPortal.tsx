@@ -3,15 +3,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Gamepad2,
-  ArrowRight,
-  Compass,
-  Atom,
-  Calculator,
   Maximize,
   Minimize,
   Volume2,
   VolumeX,
   Store,
+  MousePointerClick,
 } from 'lucide-react';
 import { SubjectId } from '@/data/subjectCatalog';
 import { ArcadeExteriorScene3D, PlazaControl, WALK_SECONDS } from './ArcadeExteriorScene3D';
@@ -55,7 +52,7 @@ export const SubjectSelectorPortal: React.FC<SubjectSelectorPortalProps> = ({
     setIsMuted(muted);
   };
 
-  // Click on a shop or its card: lock input and start the walk-in cutscene.
+  // Tap/click on a shop: lock input and start the walk-in cutscene.
   const enterShop = useCallback((id: SubjectId) => {
     if (ctrl.current.entering) return;
     soundManager.playArcadeGameStart();
@@ -75,34 +72,11 @@ export const SubjectSelectorPortal: React.FC<SubjectSelectorPortalProps> = ({
     if (!ctrl.current.entering) ctrl.current.hover = id;
   };
 
-  const shops: {
-    id: SubjectId;
-    title: string;
-    icon: React.ReactNode;
-    accentBg: string;
-    ctaClass: string;
-  }[] = [
-    {
-      id: 'math',
-      title: 'MATHEMATICS',
-      icon: <Calculator className="w-5 h-5" />,
-      accentBg: 'bg-amber-400 text-slate-950',
-      ctaClass: 'bg-amber-400 hover:bg-amber-300 text-slate-950',
-    },
-    {
-      id: 'sst',
-      title: 'SST',
-      icon: <Compass className="w-5 h-5" />,
-      accentBg: 'bg-teal-500 text-white',
-      ctaClass: 'bg-teal-500 hover:bg-teal-400 text-white',
-    },
-    {
-      id: 'science',
-      title: 'SCIENCE',
-      icon: <Atom className="w-5 h-5" />,
-      accentBg: 'bg-sky-500 text-white',
-      ctaClass: 'bg-sky-500 hover:bg-sky-400 text-white',
-    },
+  // Visually hidden: keyboard/screen-reader users can still pick a shop (focus highlights it in 3D).
+  const shopNames: [SubjectId, string][] = [
+    ['math', 'Mathematics'],
+    ['sst', 'SST'],
+    ['science', 'Science'],
   ];
 
   return (
@@ -137,7 +111,7 @@ export const SubjectSelectorPortal: React.FC<SubjectSelectorPortalProps> = ({
         <div className="hidden lg:flex items-center gap-2 px-5 py-2 rounded-2xl bg-white/95 backdrop-blur-md border-2 border-slate-950 shadow-[3px_3px_0px_0px_#0f172a]">
           <Store className="w-4 h-4 text-amber-600" />
           <span className="text-sm font-black font-bank uppercase tracking-wider text-slate-950">
-            {entering ? 'WALKING IN…' : 'CHOOSE A SUBJECT SHOP TO ENTER'}
+            {entering ? 'WALKING IN…' : 'WELCOME TO ARCADE STREET'}
           </span>
         </div>
 
@@ -178,46 +152,32 @@ export const SubjectSelectorPortal: React.FC<SubjectSelectorPortalProps> = ({
       {/* ── OPEN VIEWPORT SPACER SHOWCASING THE 3 GAMING SHOPS ── */}
       <div className="flex-1 pointer-events-none" />
 
-      {/* ── SUBJECT SHOP ENTRY CARDS (SUBJECT NAME ONLY) ── */}
-      <section
-        className={`relative z-20 max-w-6xl w-full mx-auto grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5 transition-all duration-500 ${
-          entering ? 'opacity-0 translate-y-6 pointer-events-none' : 'pointer-events-auto'
+      {/* Bottom hint; pointer-events-none so taps fall through to the 3D shops */}
+      <div
+        className={`relative z-20 mx-auto mb-2 flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-white/95 border-3 border-slate-950 shadow-[4px_4px_0px_0px_#0f172a] pointer-events-none transition-all duration-500 ${
+          entering ? 'opacity-0 translate-y-6' : 'animate-float'
         }`}
       >
-        {shops.map((shop) => (
-          // The button is a stationary hit box; only the inner card lifts, so hover can't oscillate at the edge.
+        <MousePointerClick className="w-6 h-6 text-amber-600 shrink-0" />
+        <span className="text-sm sm:text-lg font-black font-bank uppercase tracking-wider text-slate-950 text-center">
+          Tap or click on a shop to explore its games
+        </span>
+      </div>
+
+      {/* No visible subject cards: walking into a shop is the only way in */}
+      <nav aria-label="Subject shops" className="sr-only">
+        {shopNames.map(([id, name]) => (
           <button
-            key={shop.id}
-            onMouseEnter={() => setHover(shop.id)}
-            onMouseLeave={() => setHover(null)}
-            onFocus={() => setHover(shop.id)}
+            key={id}
+            onFocus={() => setHover(id)}
             onBlur={() => setHover(null)}
-            onClick={() => enterShop(shop.id)}
+            onClick={() => enterShop(id)}
             disabled={!!entering}
-            aria-label={`Enter the ${shop.title} shop`}
-            className="group text-left rounded-2xl cursor-pointer focus:outline-none"
           >
-            <div className="rounded-2xl bg-white/95 backdrop-blur-md border-3 border-slate-950 p-3.5 shadow-[4px_4px_0px_0px_#0f172a] transition-[transform,box-shadow] duration-200 group-hover:-translate-y-1.5 group-hover:shadow-[6px_6px_0px_0px_#0f172a] group-focus-visible:-translate-y-1.5 group-focus-visible:ring-4 group-focus-visible:ring-amber-400 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`w-11 h-11 rounded-xl border-2 border-slate-950 flex items-center justify-center shrink-0 ${shop.accentBg}`}
-                >
-                  {shop.icon}
-                </div>
-                <h2 className="text-lg font-black font-bank uppercase tracking-wider text-slate-950 leading-none truncate">
-                  {shop.title}
-                </h2>
-              </div>
-              <div
-                className={`px-3.5 py-2 rounded-xl border-2 border-slate-950 font-black font-game text-[11px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 shadow-[2px_2px_0px_0px_#0f172a] ${shop.ctaClass}`}
-              >
-                <span>ENTER</span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </div>
-            </div>
+            Enter the {name} shop
           </button>
         ))}
-      </section>
+      </nav>
     </main>
   );
 };

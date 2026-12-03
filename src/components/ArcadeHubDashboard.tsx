@@ -22,8 +22,6 @@ import {
   VolumeX,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
-  ChevronDown,
   LayoutGrid,
   BookOpen,
   ArrowLeft,
@@ -138,27 +136,19 @@ export const ArcadeHubDashboard: React.FC<{ initialSubject?: SubjectId | null }>
     });
   }, []);
 
-  // Keyboard Navigation: Left/Right arrow keys & Escape key
+  // Escape closes any open modal (arrow keys intentionally do nothing)
   useEffect(() => {
+    if (!isCatalogOpen && !isQuestionBankOpen && !setupActivityId) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isCatalogOpen || isQuestionBankOpen || setupActivityId) {
-        if (e.key === 'Escape') {
-          setIsCatalogOpen(false);
-          setIsQuestionBankOpen(false);
-          setSetupActivityId(null);
-        }
-        return;
-      }
-      if (viewMode === 'fp') return; // arrows walk in first-person mode
-      if (e.key === 'ArrowRight') {
-        goToNextPage();
-      } else if (e.key === 'ArrowLeft') {
-        goToPrevPage();
+      if (e.key === 'Escape') {
+        setIsCatalogOpen(false);
+        setIsQuestionBankOpen(false);
+        setSetupActivityId(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToNextPage, goToPrevPage, isCatalogOpen, isQuestionBankOpen, setupActivityId, viewMode]);
+  }, [isCatalogOpen, isQuestionBankOpen, setupActivityId]);
 
   // Fullscreen Listener
   useEffect(() => {
@@ -274,39 +264,8 @@ export const ArcadeHubDashboard: React.FC<{ initialSubject?: SubjectId | null }>
       {/* First-person controls hint */}
       {viewMode === 'fp' && (
         <div className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-2xl bg-slate-950/80 text-white text-[11px] font-black font-game uppercase tracking-wider whitespace-nowrap">
-          <span className="text-amber-300">W A S D / ARROWS / PAD</span> walk • <span className="text-amber-300">DRAG</span>{' '}
-          look around • <span className="text-amber-300">TAP</span> a cabinet to play
-        </div>
-      )}
-
-      {/* Touch walk pad (touch-screen TVs have no keyboard): hold a button to walk */}
-      {viewMode === 'fp' && (
-        <div className="absolute left-4 sm:left-6 bottom-28 z-30 grid grid-cols-3 gap-1.5 select-none" style={{ touchAction: 'none' }}>
-          {([
-            ['w', 'Walk forward', <ChevronUp key="w" className="w-7 h-7" />, 'col-start-2'],
-            ['a', 'Step left', <ChevronLeft key="a" className="w-7 h-7" />, 'col-start-1 row-start-2'],
-            ['s', 'Walk back', <ChevronDown key="s" className="w-7 h-7" />, 'col-start-2 row-start-2'],
-            ['d', 'Step right', <ChevronRight key="d" className="w-7 h-7" />, 'col-start-3 row-start-2'],
-          ] as const).map(([key, label, icon, pos]) => {
-            const send = (type: 'keydown' | 'keyup') => window.dispatchEvent(new KeyboardEvent(type, { key }));
-            return (
-              <button
-                key={key}
-                aria-label={label}
-                onPointerDown={(e) => {
-                  send('keydown');
-                  e.currentTarget.setPointerCapture(e.pointerId); // keep walking if the finger slides off
-                }}
-                onPointerUp={() => send('keyup')}
-                onPointerCancel={() => send('keyup')}
-                onLostPointerCapture={() => send('keyup')}
-                onContextMenu={(e) => e.preventDefault()}
-                className={`${pos} w-16 h-16 rounded-2xl bg-white/90 active:bg-amber-300 border-3 border-slate-950 text-slate-950 shadow-[3px_3px_0px_0px_#0f172a] flex items-center justify-center cursor-pointer`}
-              >
-                {icon}
-              </button>
-            );
-          })}
+          <span className="text-amber-300">DRAG</span> to look around • <span className="text-amber-300">WING</span> buttons to
+          move • <span className="text-amber-300">TAP</span> a cabinet to play
         </div>
       )}
 
@@ -321,7 +280,7 @@ export const ArcadeHubDashboard: React.FC<{ initialSubject?: SubjectId | null }>
       {/* ── TOP FLOATING ARCADE STATUS & ALL-GAMES LAUNCHER BAR ── */}
       <header className="relative z-30 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-3 flex flex-wrap items-center justify-between gap-2.5 pointer-events-auto">
         
-        {/* Left: Back to Subjects + Subject Switcher Pills */}
+        {/* Left: Exit back to the street (shops are the only way into a subject) */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={() => {
@@ -329,35 +288,12 @@ export const ArcadeHubDashboard: React.FC<{ initialSubject?: SubjectId | null }>
               handleChooseSubject(null);
             }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white/95 hover:bg-slate-100 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#0f172a] text-xs font-black font-game uppercase tracking-wider text-slate-950 cursor-pointer transition"
-            title="Back to Subject Selection"
+            title="Walk back out to the arcade street"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>SUBJECTS</span>
+            <span>EXIT SHOP</span>
           </button>
 
-          <div className="flex items-center gap-1 p-1 rounded-2xl bg-white/95 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#0f172a] backdrop-blur-md">
-            {(['math', 'sst', 'science'] as SubjectId[]).map((sId) => {
-              const info = SUBJECTS[sId];
-              const isActive = currentSubject === sId;
-              return (
-                <button
-                  key={sId}
-                  onClick={() => {
-                    soundManager.playClick();
-                    handleChooseSubject(sId);
-                  }}
-                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black font-game uppercase tracking-wider transition cursor-pointer flex items-center gap-1 ${
-                    isActive
-                      ? 'bg-slate-950 text-amber-300 shadow-sm'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <span>{info.emoji}</span>
-                  <span>{info.shortName}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* Center: Wing Switcher Quick Pills */}

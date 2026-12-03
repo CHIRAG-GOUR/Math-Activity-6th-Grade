@@ -532,13 +532,13 @@ const ArcadeCameraRig: React.FC<{
 };
 
 // ============================================================
-// FIRST-PERSON WALK: WASD / Arrows to move, drag to look, eye level 1.7
+// FIRST-PERSON WALK: WASD to move (no arrow keys), drag to look, eye level 1.7
 // ============================================================
 export type LobbyViewMode = 'fp' | 'wing';
 
 const EYE_HEIGHT = 1.7;
 const WALK_SPEED = 3.6;
-const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+const MOVE_KEYS = new Set(['w', 'a', 's', 'd']);
 
 const FirstPersonController: React.FC<{ activePage: number; totalWings: number }> = ({ activePage, totalWings }) => {
   const { camera, gl } = useThree();
@@ -554,7 +554,7 @@ const FirstPersonController: React.FC<{ activePage: number; totalWings: number }
     camera.rotation.order = 'YXZ';
   }, [camera]);
 
-  // Wing buttons / arrows glide the walker to that wing; any movement key cancels the glide
+  // Wing buttons glide the walker to that wing; any movement key cancels the glide
   useEffect(() => {
     glideX.current = activePage * PAGE_SPACING;
   }, [activePage]);
@@ -614,8 +614,8 @@ const FirstPersonController: React.FC<{ activePage: number; totalWings: number }
     const k = keys.current;
     const l = look.current;
     const v = vel.current;
-    const fwd = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
-    const side = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
+    const fwd = (k.has('w') ? 1 : 0) - (k.has('s') ? 1 : 0);
+    const side = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0);
     const norm = fwd && side ? Math.SQRT1_2 : 1;
     const sin = Math.sin(l.yaw);
     const cos = Math.cos(l.yaw);
