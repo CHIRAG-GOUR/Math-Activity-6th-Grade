@@ -15,9 +15,31 @@ import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ArcadeCabinet3D, ArcadeCabinetConfig } from './ArcadeCabinet3D';
+import { SubjectId, SUBJECTS, RawCabinetEntry } from '@/data/subjectCatalog';
 
 export const PAGE_SPACING = 13.6;
 export const MACHINES_PER_PAGE = 4;
+
+export function buildPositionedCabinets(rawList: RawCabinetEntry[]): ArcadeCabinetConfig[] {
+  const offsets = [-4.6, -1.55, 1.55, 4.6];
+  const rotations: [number, number, number][] = [
+    [0, 0.22, 0],
+    [0, 0.07, 0],
+    [0, -0.07, 0],
+    [0, -0.22, 0],
+  ];
+  const zOffsets = [-0.1, 0.15, 0.15, -0.1];
+
+  return rawList.map((cab, idx) => {
+    const pageIndex = Math.floor(idx / MACHINES_PER_PAGE);
+    const slot = idx % MACHINES_PER_PAGE;
+    return {
+      ...cab,
+      position: [pageIndex * PAGE_SPACING + offsets[slot], 0, zOffsets[slot]] as [number, number, number],
+      rotation: rotations[slot],
+    };
+  });
+}
 
 export const RAW_ARCADE_CABINET_DATA: Omit<ArcadeCabinetConfig, 'position' | 'rotation'>[] = [
   // ── WING 1 (MACHINES #01 - #04) ──
@@ -456,25 +478,10 @@ export const RAW_ARCADE_CABINET_DATA: Omit<ArcadeCabinetConfig, 'position' | 'ro
   },
 ];
 
-// Computed list with dynamic 3D continuous corridor positions
-export const ARCADE_CABINET_DATA: ArcadeCabinetConfig[] = RAW_ARCADE_CABINET_DATA.map((cab, idx) => {
-  const pageIndex = Math.floor(idx / MACHINES_PER_PAGE);
-  const slot = idx % MACHINES_PER_PAGE;
-  const offsets = [-4.6, -1.55, 1.55, 4.6];
-  const rotations: [number, number, number][] = [
-    [0, 0.22, 0],
-    [0, 0.07, 0],
-    [0, -0.07, 0],
-    [0, -0.22, 0],
-  ];
-  const zOffsets = [-0.1, 0.15, 0.15, -0.1];
-
-  return {
-    ...cab,
-    position: [pageIndex * PAGE_SPACING + offsets[slot], 0, zOffsets[slot]] as [number, number, number],
-    rotation: rotations[slot],
-  };
-});
+// Computed list with dynamic 3D continuous corridor positions (Math default)
+export const ARCADE_CABINET_DATA: ArcadeCabinetConfig[] = buildPositionedCabinets(
+  RAW_ARCADE_CABINET_DATA.map((c) => ({ ...c, subject: 'math' as const }))
+);
 
 // ============================================================
 // CAMERA RIG: Soft Parallax, Wing Panning & Smooth Machine Focusing
@@ -482,7 +489,8 @@ export const ARCADE_CABINET_DATA: ArcadeCabinetConfig[] = RAW_ARCADE_CABINET_DAT
 const ArcadeCameraRig: React.FC<{
   activePage: number;
   selectedCategory: string;
-}> = ({ activePage, selectedCategory }) => {
+  cabinets: ArcadeCabinetConfig[];
+}> = ({ activePage, selectedCategory, cabinets }) => {
   const { camera, pointer } = useThree();
   const targetPos = useRef(new THREE.Vector3(0, 2.15, 9.2));
   const lookAtPos = useRef(new THREE.Vector3(0, 1.85, 0));
@@ -493,58 +501,21 @@ const ArcadeCameraRig: React.FC<{
     let focusZ = 9.2;
     let targetLookX = pageBaseX;
 
-    if (selectedCategory === 'Heist & Escape' || selectedCategory.includes('#01')) {
-      focusX = 0 * PAGE_SPACING - 4.0;
-      focusZ = 6.8;
-      targetLookX = 0 * PAGE_SPACING - 4.6;
-    } else if (selectedCategory === 'Adventure & Strategy' || selectedCategory.includes('#02')) {
-      focusX = 0 * PAGE_SPACING - 1.3;
-      focusZ = 6.6;
-      targetLookX = 0 * PAGE_SPACING - 1.55;
-    } else if (selectedCategory === 'Theme Park & Chance' || selectedCategory.includes('#03')) {
-      focusX = 0 * PAGE_SPACING + 1.3;
-      focusZ = 6.6;
-      targetLookX = 0 * PAGE_SPACING + 1.55;
-    } else if (selectedCategory === 'Arcade Arena' || selectedCategory.includes('#04')) {
-      focusX = 0 * PAGE_SPACING + 4.0;
-      focusZ = 6.8;
-      targetLookX = 0 * PAGE_SPACING + 4.6;
-    } else if (selectedCategory.includes('#05')) {
-      focusX = 1 * PAGE_SPACING - 4.0;
-      focusZ = 6.8;
-      targetLookX = 1 * PAGE_SPACING - 4.6;
-    } else if (selectedCategory.includes('#06')) {
-      focusX = 1 * PAGE_SPACING - 1.3;
-      focusZ = 6.6;
-      targetLookX = 1 * PAGE_SPACING - 1.55;
-    } else if (selectedCategory.includes('#07')) {
-      focusX = 1 * PAGE_SPACING + 1.3;
-      focusZ = 6.6;
-      targetLookX = 1 * PAGE_SPACING + 1.55;
-    } else if (selectedCategory.includes('#08')) {
-      focusX = 1 * PAGE_SPACING + 4.0;
-      focusZ = 6.8;
-      targetLookX = 1 * PAGE_SPACING + 4.6;
-    } else if (selectedCategory.includes('#09')) {
-      focusX = 2 * PAGE_SPACING - 4.0;
-      focusZ = 6.8;
-      targetLookX = 2 * PAGE_SPACING - 4.6;
-    } else if (selectedCategory.includes('#10')) {
-      focusX = 2 * PAGE_SPACING - 1.3;
-      focusZ = 6.6;
-      targetLookX = 2 * PAGE_SPACING - 1.55;
-    } else if (selectedCategory.includes('#11')) {
-      focusX = 2 * PAGE_SPACING + 1.3;
-      focusZ = 6.6;
-      targetLookX = 2 * PAGE_SPACING + 1.55;
-    } else if (selectedCategory.includes('#12')) {
-      focusX = 2 * PAGE_SPACING + 4.0;
-      focusZ = 6.8;
-      targetLookX = 2 * PAGE_SPACING + 4.6;
-    } else if (selectedCategory.includes('#13')) {
-      focusX = 3 * PAGE_SPACING - 4.0;
-      focusZ = 6.8;
-      targetLookX = 3 * PAGE_SPACING - 4.6;
+    // Match any selected cabinet by #number or category
+    const matchedIdx = cabinets.findIndex(
+      (c) =>
+        selectedCategory.includes(`#${c.number}`) ||
+        (selectedCategory !== 'all' && c.category === selectedCategory)
+    );
+
+    if (matchedIdx >= 0) {
+      const pageIdx = Math.floor(matchedIdx / MACHINES_PER_PAGE);
+      const slot = matchedIdx % MACHINES_PER_PAGE;
+      const offsets = [-4.6, -1.55, 1.55, 4.6];
+      const camOffsets = [-4.0, -1.3, 1.3, 4.0];
+      focusX = pageIdx * PAGE_SPACING + camOffsets[slot];
+      focusZ = slot === 0 || slot === 3 ? 6.8 : 6.6;
+      targetLookX = pageIdx * PAGE_SPACING + offsets[slot];
     }
 
     const parallaxX = pointer.x * 0.45;
@@ -561,9 +532,132 @@ const ArcadeCameraRig: React.FC<{
 };
 
 // ============================================================
+// FIRST-PERSON WALK: WASD / Arrows to move, drag to look, eye level 1.7
+// ============================================================
+export type LobbyViewMode = 'fp' | 'wing';
+
+const EYE_HEIGHT = 1.7;
+const WALK_SPEED = 3.6;
+const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+
+const FirstPersonController: React.FC<{ activePage: number; totalWings: number }> = ({ activePage, totalWings }) => {
+  const { camera, gl } = useThree();
+  const keys = useRef(new Set<string>());
+  const look = useRef({ yaw: 0, pitch: 0 });
+  const vel = useRef({ x: 0, z: 0, phase: 0 });
+  const glideX = useRef<number | null>(null);
+
+  // Start from wherever the camera is, looking the same way (seamless toggle from Wing View)
+  useEffect(() => {
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    look.current = { yaw: Math.atan2(-dir.x, -dir.z), pitch: 0 };
+    camera.rotation.order = 'YXZ';
+  }, [camera]);
+
+  // Wing buttons / arrows glide the walker to that wing; any movement key cancels the glide
+  useEffect(() => {
+    glideX.current = activePage * PAGE_SPACING;
+  }, [activePage]);
+
+  useEffect(() => {
+    const typing = (t: EventTarget | null) =>
+      t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    const down = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (!MOVE_KEYS.has(k) || typing(e.target)) return;
+      e.preventDefault();
+      keys.current.add(k);
+      glideX.current = null;
+    };
+    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
+    const clear = () => keys.current.clear();
+
+    // Drag-to-look (not pointer lock) so normal clicks still reach the cabinets
+    const el = gl.domElement;
+    let drag: { id: number; x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return; // ignore other fingers (e.g. one holding the walk pad)
+      const l = look.current;
+      l.yaw -= (e.clientX - drag.x) * 0.0042;
+      l.pitch = THREE.MathUtils.clamp(l.pitch - (e.clientY - drag.y) * 0.0042, -1.1, 1.1);
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      glideX.current = null;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (drag?.id === e.pointerId) drag = null;
+    };
+
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', clear);
+    el.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clear);
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [gl]);
+
+  useFrame((_, delta) => {
+    const d = Math.min(delta, 0.1);
+    const { damp, clamp } = THREE.MathUtils;
+    const k = keys.current;
+    const l = look.current;
+    const v = vel.current;
+    const fwd = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
+    const side = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
+    const norm = fwd && side ? Math.SQRT1_2 : 1;
+    const sin = Math.sin(l.yaw);
+    const cos = Math.cos(l.yaw);
+    v.x = damp(v.x, (-sin * fwd + cos * side) * norm * WALK_SPEED, 10, d);
+    v.z = damp(v.z, (-cos * fwd - sin * side) * norm * WALK_SPEED, 10, d);
+
+    const p = camera.position;
+    p.x += v.x * d;
+    p.z += v.z * d;
+
+    if (glideX.current !== null) {
+      l.yaw = Math.atan2(Math.sin(l.yaw), Math.cos(l.yaw)); // unwrap before easing back to 0
+      p.x = damp(p.x, glideX.current, 2.5, d);
+      p.z = damp(p.z, 7, 2.5, d);
+      l.yaw = damp(l.yaw, 0, 3, d);
+      l.pitch = damp(l.pitch, -0.06, 3, d);
+      if (Math.abs(p.x - glideX.current) < 0.02) glideX.current = null;
+    }
+
+    p.x = clamp(p.x, -7, (totalWings - 1) * PAGE_SPACING + 7);
+    p.z = clamp(p.z, 1.7, 10);
+    const speed = Math.hypot(v.x, v.z);
+    v.phase += speed * d * 2.4;
+    p.y = damp(p.y, EYE_HEIGHT + Math.sin(v.phase) * 0.035 * Math.min(1, speed / WALK_SPEED), 8, d);
+    camera.rotation.set(l.pitch, l.yaw, 0);
+  });
+
+  return null;
+};
+
+// ============================================================
 // 3D ENVIRONMENT: Room Walls, Ceiling, Neon Sign & Honey Wood Floor
 // ============================================================
-const ArcadeRoomEnvironment: React.FC = () => {
+const ArcadeRoomEnvironment: React.FC<{
+  cabinets: ArcadeCabinetConfig[];
+  subject: SubjectId;
+}> = ({ cabinets, subject }) => {
+  const subjectTheme = SUBJECTS[subject];
+  const totalWings = Math.max(1, Math.ceil(cabinets.length / MACHINES_PER_PAGE));
+  const hallCenterX = ((totalWings - 1) * PAGE_SPACING) / 2;
+  const hallWidth = Math.max(40, totalWings * PAGE_SPACING + 38);
+
   const woodFloorTexture = useMemo(() => {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
@@ -595,11 +689,21 @@ const ArcadeRoomEnvironment: React.FC = () => {
     return tex;
   }, []);
 
+  const trussPositions = useMemo(() => {
+    const arr: number[] = [];
+    const startX = -8;
+    const endX = totalWings * PAGE_SPACING + 8;
+    for (let x = startX; x <= endX; x += 4) {
+      arr.push(x);
+    }
+    return arr;
+  }, [totalWings]);
+
   return (
     <group>
       {/* ── AMBIENT & RETRO LIGHTING ── */}
-      <ambientLight color="#fffbeb" intensity={1.5} />
-      <hemisphereLight color="#fde68a" groundColor="#0f172a" intensity={1.1} />
+      <ambientLight color={subjectTheme.roomBgHex} intensity={1.5} />
+      <hemisphereLight color={subjectTheme.wallColorHex} groundColor="#0f172a" intensity={1.1} />
       <directionalLight
         position={[7, 9, 7]}
         intensity={1.6}
@@ -607,10 +711,10 @@ const ArcadeRoomEnvironment: React.FC = () => {
         shadow-mapSize={[1024, 1024]}
       />
 
-      {/* ── INDIVIDUAL SPOTLIGHTS OVER EVERY ACTIVE CABINET ── */}
-      {ARCADE_CABINET_DATA.map((cab) => (
+      {/* ── INDIVIDUAL SPOTLIGHTS OVER EVERY CABINET ── */}
+      {cabinets.map((cab) => (
         <spotLight
-          key={`spot-${cab.id}`}
+          key={`spot-${subject}-${cab.id}`}
           position={[cab.position[0], 7, 2]}
           target-position={[cab.position[0], 0, 0]}
           color={cab.theme.tMoldingColor}
@@ -622,25 +726,25 @@ const ArcadeRoomEnvironment: React.FC = () => {
       ))}
 
       {/* ── CONTINUOUS BACK ARCADE ACCENT WALL (`z = -2.2`) ── */}
-      <group position={[20, 3.5, -2.2]}>
+      <group position={[hallCenterX, 3.5, -2.2]}>
         <mesh receiveShadow>
-          <planeGeometry args={[92, 10]} />
-          <meshStandardMaterial color="#fef3c7" roughness={0.7} />
+          <planeGeometry args={[hallWidth, 10]} />
+          <meshStandardMaterial color={subjectTheme.wallColorHex} roughness={0.7} />
         </mesh>
 
         <mesh position={[0, -2.6, 0.05]} receiveShadow>
-          <boxGeometry args={[92, 2.2, 0.1]} />
-          <meshStandardMaterial color="#d97706" roughness={0.4} />
+          <boxGeometry args={[hallWidth, 2.2, 0.1]} />
+          <meshStandardMaterial color={subjectTheme.wainscotHex} roughness={0.4} />
         </mesh>
 
         <mesh position={[0, -1.48, 0.12]}>
-          <boxGeometry args={[92, 0.08, 0.05]} />
-          <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={0.6} metalness={0.8} />
+          <boxGeometry args={[hallWidth, 0.08, 0.05]} />
+          <meshStandardMaterial color={subjectTheme.trimHex} emissive={subjectTheme.trimHex} emissiveIntensity={0.6} metalness={0.8} />
         </mesh>
 
         {/* Neon Accent Trim along the Hall */}
-        {ARCADE_CABINET_DATA.map((cab, idx) => (
-          <group key={`neon-wall-${idx}`} position={[cab.position[0] - 20, 1.8, 0.08]}>
+        {cabinets.map((cab, idx) => (
+          <group key={`neon-wall-${subject}-${idx}`} position={[cab.position[0] - hallCenterX, 1.8, 0.08]}>
             <mesh>
               <boxGeometry args={[2.4, 0.06, 0.04]} />
               <meshStandardMaterial
@@ -655,7 +759,7 @@ const ArcadeRoomEnvironment: React.FC = () => {
 
       {/* ── CEILING STEEL TRUSSES ── */}
       <group position={[0, 6.8, 0]}>
-        {[-5, -2, 1, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48].map((tx, idx) => (
+        {trussPositions.map((tx, idx) => (
           <mesh key={`truss-${idx}`} position={[tx, 0, 0]}>
             <boxGeometry args={[0.08, 0.4, 12]} />
             <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
@@ -664,8 +768,8 @@ const ArcadeRoomEnvironment: React.FC = () => {
       </group>
 
       {/* ── CONTINUOUS POLISHED HONEY WOOD FLOOR PLANE (`y = 0`) ── */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[20, 0, 0]} receiveShadow>
-        <planeGeometry args={[94, 22]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[hallCenterX, 0, 0]} receiveShadow>
+        <planeGeometry args={[hallWidth + 4, 22]} />
         <meshStandardMaterial
           map={woodFloorTexture || undefined}
           color={woodFloorTexture ? '#ffffff' : '#d97706'}
@@ -674,9 +778,9 @@ const ArcadeRoomEnvironment: React.FC = () => {
         />
       </mesh>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[20, 0.01, -1.9]}>
-        <planeGeometry args={[92, 0.08]} />
-        <meshBasicMaterial color="#f59e0b" />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[hallCenterX, 0.01, -1.9]}>
+        <planeGeometry args={[hallWidth, 0.08]} />
+        <meshBasicMaterial color={subjectTheme.trimHex} />
       </mesh>
     </group>
   );
@@ -688,22 +792,35 @@ const ArcadeRoomEnvironment: React.FC = () => {
 export const ArcadeLobbyScene: React.FC<{
   activePage?: number;
   selectedCategory?: string;
+  cabinets?: ArcadeCabinetConfig[];
+  subject?: SubjectId;
+  viewMode?: LobbyViewMode;
   onSelectCabinet?: (id: string) => void;
-}> = ({ activePage = 0, selectedCategory = 'all', onSelectCabinet }) => {
+}> = ({
+  activePage = 0,
+  selectedCategory = 'all',
+  cabinets = ARCADE_CABINET_DATA,
+  subject = 'math',
+  viewMode = 'wing',
+  onSelectCabinet,
+}) => {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    // Eagerly preload all 13 arcade machine card images in browser cache
+  }, []);
+
+  useEffect(() => {
+    // Eagerly preload arcade machine card images in browser cache
     if (typeof window !== 'undefined') {
-      ARCADE_CABINET_DATA.forEach((cab) => {
+      cabinets.forEach((cab) => {
         if (cab.image) {
           const img = new window.Image();
           img.src = cab.image;
         }
       });
     }
-  }, []);
+  }, [cabinets]);
 
   if (!mounted) {
     return (
@@ -721,17 +838,25 @@ export const ArcadeLobbyScene: React.FC<{
         shadows
         camera={{ position: [0, 2.15, 9.2], fov: 42 }}
         className="w-full h-full cursor-grab active:cursor-grabbing"
-        dpr={[1, 2]}
+        dpr={[1, 1.5]} // 4K touch TVs: 2x DPR quadruples fill cost and drops frames
+        style={{ touchAction: 'none' }}
       >
-        <color attach="background" args={['#fffbeb']} />
-        <ArcadeCameraRig activePage={activePage} selectedCategory={selectedCategory} />
-        <ArcadeRoomEnvironment />
+        <color attach="background" args={[SUBJECTS[subject].roomBgHex]} />
+        {viewMode === 'fp' ? (
+          <FirstPersonController
+            activePage={activePage}
+            totalWings={Math.max(1, Math.ceil(cabinets.length / MACHINES_PER_PAGE))}
+          />
+        ) : (
+          <ArcadeCameraRig activePage={activePage} selectedCategory={selectedCategory} cabinets={cabinets} />
+        )}
+        <ArcadeRoomEnvironment cabinets={cabinets} subject={subject} />
 
         {/* Physical 3D Arcade Machines across continuous wings */}
         <group position={[0, 0, 0]}>
-          {ARCADE_CABINET_DATA.map((config) => (
+          {cabinets.map((config) => (
             <ArcadeCabinet3D
-              key={config.id}
+              key={`${subject}-${config.id}`}
               config={config}
               onSelect={onSelectCabinet}
             />

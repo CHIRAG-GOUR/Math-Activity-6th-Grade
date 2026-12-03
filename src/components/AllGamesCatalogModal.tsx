@@ -24,84 +24,115 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { soundManager } from '@/utils/audio';
 import { ArcadeCabinetConfig } from './ArcadeCabinet3D';
+import { SubjectId, SUBJECTS } from '@/data/subjectCatalog';
 
 interface AllGamesCatalogModalProps {
   isOpen: boolean;
   onClose: () => void;
   cabinets: ArcadeCabinetConfig[];
+  subject?: SubjectId;
   onSelectCabinetIn3D: (id: string, wingIndex: number) => void;
   onOpenSetup?: (activityId: string) => void;
   onOpenQuestionBank?: () => void;
 }
 
-type TopicCategory =
-  | 'all'
-  | 'numbers'
-  | 'fractions_ratios'
-  | 'algebra_patterns'
-  | 'geometry_coords'
-  | 'data_probability';
-
 export const AllGamesCatalogModal: React.FC<AllGamesCatalogModalProps> = ({
   isOpen,
   onClose,
   cabinets,
+  subject = 'math',
   onSelectCabinetIn3D,
   onOpenSetup,
   onOpenQuestionBank,
 }) => {
-
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<TopicCategory>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const subjectInfo = SUBJECTS[subject];
 
-  const categories: { id: TopicCategory; label: string; icon: string }[] = [
-    { id: 'all', label: 'All 13 Games', icon: '🎮' },
-    { id: 'numbers', label: 'Numbers & Decimals', icon: '🔢' },
-    { id: 'fractions_ratios', label: 'Fractions & Ratios', icon: '➗' },
-    { id: 'algebra_patterns', label: 'Algebra & Patterns', icon: '⚡' },
-    { id: 'geometry_coords', label: 'Geometry & Coordinates', icon: '📐' },
-    { id: 'data_probability', label: 'Data & Probability', icon: '🎲' },
-  ];
+  const categories = useMemo(() => {
+    if (subject === 'math') {
+      return [
+        { id: 'all', label: `All ${cabinets.length} Games`, icon: '🎮' },
+        { id: 'numbers', label: 'Numbers & Decimals', icon: '🔢' },
+        { id: 'fractions_ratios', label: 'Fractions & Ratios', icon: '➗' },
+        { id: 'algebra_patterns', label: 'Algebra & Patterns', icon: '⚡' },
+        { id: 'geometry_coords', label: 'Geometry & Coordinates', icon: '📐' },
+        { id: 'data_probability', label: 'Data & Probability', icon: '🎲' },
+      ];
+    }
+    const uniqueCats = Array.from(new Set(cabinets.map((c) => c.category)));
+    return [
+      { id: 'all', label: `All ${cabinets.length} Games`, icon: subjectInfo.emoji },
+      ...uniqueCats.map((cat) => ({
+        id: cat,
+        label: cat,
+        icon:
+          cat === 'Geography'
+            ? '🌍'
+            : cat === 'History' || cat === 'History & Culture'
+            ? '🏛️'
+            : cat === 'Civics & Governance' || cat === 'Civics & Culture'
+            ? '⚖️'
+            : cat === 'Economics'
+            ? '🏭'
+            : cat === 'Biology'
+            ? '🧬'
+            : cat === 'Chemistry'
+            ? '🧪'
+            : cat === 'Physics'
+            ? '⚡'
+            : '🎯',
+      })),
+    ];
+  }, [subject, cabinets, subjectInfo.emoji]);
 
   const filteredCabinets = useMemo(() => {
     return cabinets.filter((cab) => {
       // 1. Search filter
+      const q = searchQuery.toLowerCase();
       const matchesSearch =
         searchQuery.trim() === '' ||
-        cab.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        cab.topic.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        cab.subtitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        cab.title.toLowerCase().includes(q) ||
+        cab.topic.toLowerCase().includes(q) ||
+        cab.subtitle.toLowerCase().includes(q) ||
+        (cab.chapters && cab.chapters.some((ch) => ch.toLowerCase().includes(q))) ||
         cab.number.includes(searchQuery);
 
       // 2. Category filter
       let matchesCategory = true;
-      if (selectedCategory === 'numbers') {
-        matchesCategory =
-          cab.id === 'math-escape-vault' ||
-          cab.id === 'number-railway' ||
-          cab.id === 'decimal-delivery';
-      } else if (selectedCategory === 'fractions_ratios') {
-        matchesCategory =
-          cab.id === 'chocolate-factory' ||
-          cab.id === 'percentage-harvest' ||
-          cab.id === 'ratio-rush';
-      } else if (selectedCategory === 'algebra_patterns') {
-        matchesCategory =
-          cab.id === 'equation-mission-control' || cab.id === 'pattern-racers';
-      } else if (selectedCategory === 'geometry_coords') {
-        matchesCategory =
-          cab.id === 'blueprint-blitz' ||
-          cab.id === 'solar-forge' ||
-          cab.id === 'park-planner';
-      } else if (selectedCategory === 'data_probability') {
-        matchesCategory =
-          cab.id === 'carnival-of-chance' || cab.id === 'graphworks';
+      if (selectedCategory !== 'all') {
+        if (subject === 'math') {
+          if (selectedCategory === 'numbers') {
+            matchesCategory =
+              cab.id === 'math-escape-vault' ||
+              cab.id === 'number-railway' ||
+              cab.id === 'decimal-delivery';
+          } else if (selectedCategory === 'fractions_ratios') {
+            matchesCategory =
+              cab.id === 'chocolate-factory' ||
+              cab.id === 'percentage-harvest' ||
+              cab.id === 'ratio-rush';
+          } else if (selectedCategory === 'algebra_patterns') {
+            matchesCategory =
+              cab.id === 'equation-mission-control' || cab.id === 'pattern-racers';
+          } else if (selectedCategory === 'geometry_coords') {
+            matchesCategory =
+              cab.id === 'blueprint-blitz' ||
+              cab.id === 'solar-forge' ||
+              cab.id === 'park-planner';
+          } else if (selectedCategory === 'data_probability') {
+            matchesCategory =
+              cab.id === 'carnival-of-chance' || cab.id === 'graphworks';
+          }
+        } else {
+          matchesCategory = cab.category === selectedCategory;
+        }
       }
 
       return matchesSearch && matchesCategory;
     });
-  }, [cabinets, searchQuery, selectedCategory]);
+  }, [cabinets, searchQuery, selectedCategory, subject]);
 
   if (!isOpen) return null;
 
@@ -119,20 +150,20 @@ export const AllGamesCatalogModal: React.FC<AllGamesCatalogModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-xl sm:text-2xl font-black font-bank uppercase tracking-wider text-slate-950">
-                  ALL 13 ARCADE GAMES
+                  ALL {cabinets.length} {subjectInfo.shortName} ARCADE GAMES
                 </h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-slate-950 text-amber-300 text-[10px] font-black font-game uppercase tracking-widest">
-                  GRADE 6 CURRICULUM
+                  GRADE 6 {subjectInfo.shortName}
                 </span>
               </div>
               <p className="text-xs font-bold text-slate-800 font-game mt-0.5">
-                Head-to-head 2-player multiplayer duels covering every Grade 6 math topic
+                {subjectInfo.description}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            {onOpenQuestionBank && (
+            {subject === 'math' && onOpenQuestionBank && (
               <button
                 onClick={() => {
                   soundManager.playClick();
@@ -253,9 +284,27 @@ export const AllGamesCatalogModal: React.FC<AllGamesCatalogModalProps> = ({
                         #{cab.number} • WING {wingNum}
                       </div>
 
-                      {/* 2-Player Duel Tag */}
-                      <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-amber-500 text-slate-950 text-[9px] font-black font-game uppercase tracking-widest shadow-md flex items-center gap-1">
-                        <Users className="w-3 h-3" /> 2P DUEL
+                      {/* Status / Assessment Tag */}
+                      <div
+                        className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg text-[9px] font-black font-game uppercase tracking-widest shadow-md flex items-center gap-1 ${
+                          cab.status === 'active'
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'bg-purple-600 text-white'
+                        }`}
+                      >
+                        {cab.status === 'active' ? (
+                          subject === 'math' ? (
+                            <>
+                              <Users className="w-3 h-3" /> 2P DUEL
+                            </>
+                          ) : (
+                            <>
+                              <span>{cab.logoEmoji || subjectInfo.emoji}</span> LIVE
+                            </>
+                          )
+                        ) : (
+                          'COMING SOON'
+                        )}
                       </div>
 
                       {/* Title over Artwork */}
@@ -269,15 +318,41 @@ export const AllGamesCatalogModal: React.FC<AllGamesCatalogModalProps> = ({
                     {/* Card Body Details */}
                     <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
                       <div>
-                        {/* Math Topic Pill */}
-                        <div className="inline-block px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 text-[9.5px] font-black font-game uppercase tracking-wider mb-1.5">
-                          📐 {cab.topic}
+                        {/* Topic Pill */}
+                        <div
+                          className="inline-block px-2 py-0.5 rounded-md border text-[9.5px] font-black font-game uppercase tracking-wider mb-1.5"
+                          style={{
+                            backgroundColor: cab.theme.topicBadgeBg,
+                            color: cab.theme.topicBadgeText,
+                            borderColor: cab.theme.cardBorderColor,
+                          }}
+                        >
+                          {cab.logoEmoji || subjectInfo.emoji} {cab.topic}
                         </div>
 
                         {/* Subtitle / Description */}
                         <p className="text-[11px] font-medium text-slate-600 font-game leading-relaxed line-clamp-2">
                           {cab.subtitle}
                         </p>
+
+                        {/* Chapters list if Science */}
+                        {cab.chapters && cab.chapters.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {cab.chapters.slice(0, 3).map((ch) => (
+                              <span
+                                key={ch}
+                                className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[9px] font-bold text-slate-600"
+                              >
+                                {ch}
+                              </span>
+                            ))}
+                            {cab.chapters.length > 3 && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[9px] font-bold text-slate-500">
+                                +{cab.chapters.length - 3} more
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {/* Action Buttons */}
@@ -297,22 +372,28 @@ export const AllGamesCatalogModal: React.FC<AllGamesCatalogModalProps> = ({
                         </button>
 
                         {/* 2. Play Game */}
-                        <button
-                          onClick={() => {
-                            soundManager.playArcadeGameStart();
-                            onClose();
-                            if (onOpenSetup) {
-                              onOpenSetup(cab.id);
-                            } else {
-                              setTimeout(() => router.push(cab.route), 200);
-                            }
-                          }}
-                          className="px-2 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 border-2 border-slate-950 text-slate-950 text-[10px] font-black font-game uppercase tracking-wider flex items-center justify-center gap-1 transition cursor-pointer shadow-[2px_2px_0px_0px_#0f172a] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none"
-                          title="Setup & start 2-player match"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
-                          <span>PLAY →</span>
-                        </button>
+                        {cab.status === 'active' && cab.route !== '#' ? (
+                          <button
+                            onClick={() => {
+                              soundManager.playArcadeGameStart();
+                              onClose();
+                              if (subject === 'math' && onOpenSetup) {
+                                onOpenSetup(cab.id);
+                              } else {
+                                setTimeout(() => router.push(cab.route), 180);
+                              }
+                            }}
+                            className="px-2 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 border-2 border-slate-950 text-slate-950 text-[10px] font-black font-game uppercase tracking-wider flex items-center justify-center gap-1 transition cursor-pointer shadow-[2px_2px_0px_0px_#0f172a] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-none"
+                            title={`Launch ${cab.title}`}
+                          >
+                            <Play className="w-3.5 h-3.5 fill-slate-950 text-slate-950" />
+                            <span>PLAY →</span>
+                          </button>
+                        ) : (
+                          <div className="px-2 py-2 rounded-xl bg-purple-100 border-2 border-purple-300 text-purple-800 text-[10px] font-black font-game uppercase tracking-wider flex items-center justify-center">
+                            COMING SOON
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -334,7 +415,7 @@ export const AllGamesCatalogModal: React.FC<AllGamesCatalogModalProps> = ({
 
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-bold text-slate-500">
-              Arcade Wing 1: #01-#04 • Wing 2: #05-#08 • Wing 3: #09-#12 • Wing 4: #13
+              {subjectInfo.name} Arcade • {Math.ceil(cabinets.length / 4)} Wings
             </span>
           </div>
         </div>

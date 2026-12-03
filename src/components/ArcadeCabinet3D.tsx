@@ -20,15 +20,22 @@ import { soundManager } from '@/utils/audio';
 
 export interface ArcadeCabinetConfig {
   id: string;
+  slug?: string;
+  subject?: 'math' | 'sst' | 'science';
   number: string;
   title: string;
   subtitle: string;
   topic: string;
   grade: string;
   category: string;
+  assessmentType?: string;
+  developer?: string;
+  chapters?: string[];
+  logoEmoji?: string;
   status: 'active' | 'planned';
   image: string;
   route: string;
+  externalUrl?: string;
   position: [number, number, number];
   rotation?: [number, number, number];
   theme: {
@@ -108,16 +115,16 @@ export const ArcadeCabinet3D: React.FC<{
     return null;
   });
 
-  // Load Game Artwork Texture for CRT screen & Side Art
+  // Load Game Artwork Texture for CRT screen & Side Art (supports both active & planned custom logos)
   useEffect(() => {
-    if (typeof window === 'undefined' || !config.image || config.status !== 'active') return;
+    if (typeof window === 'undefined' || !config.image) return;
     const tex = getArcadeGameTexture(config.image, (loaded) => {
       setScreenTex(loaded);
     });
     if (tex) {
       setScreenTex(tex);
     }
-  }, [config.image, config.status]);
+  }, [config.image]);
 
   // High-Resolution Procedural Fallback / Game Screen Poster Texture
   const proceduralScreenTexture = useMemo(() => {
@@ -399,23 +406,36 @@ export const ArcadeCabinet3D: React.FC<{
       ctx.fillText(`TOPIC: ${config.topic.toUpperCase()}`, 512, 390);
     } else {
       const grad = ctx.createLinearGradient(0, 0, 1024, 768);
-      grad.addColorStop(0, '#6b21a8');
-      grad.addColorStop(0.5, '#a855f7');
-      grad.addColorStop(1, '#4c1d95');
+      grad.addColorStop(0, config.theme.marqueeBg || '#1e293b');
+      grad.addColorStop(0.5, config.theme.cabinetColor || '#3b82f6');
+      grad.addColorStop(1, config.theme.screenBezelColor || '#0f172a');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1024, 768);
 
-      ctx.strokeStyle = '#f0abfc';
-      ctx.lineWidth = 12;
-      ctx.strokeRect(120, 120, 784, 528);
+      ctx.strokeStyle = config.theme.tMoldingColor || '#fbbf24';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(90, 90, 844, 588);
+
+      if (config.logoEmoji) {
+        ctx.font = '110px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(config.logoEmoji, 512, 230);
+      }
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 64px Arial, sans-serif';
+      ctx.font = 'bold 52px Arial, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('★ COMING SOON ★', 512, 330);
-      ctx.font = 'bold 32px Arial, sans-serif';
-      ctx.fillStyle = '#f0abfc';
-      ctx.fillText(`TOPIC: ${config.topic.toUpperCase()}`, 512, 400);
+      ctx.fillText(config.title, 512, 345, 780);
+      ctx.font = 'bold 30px Arial, sans-serif';
+      ctx.fillStyle = config.theme.tMoldingColor || '#fef08a';
+      ctx.fillText(
+        config.status === 'active'
+          ? config.topic.toUpperCase()
+          : '★ COMING SOON • LINK NOT YET ADDED ★',
+        512,
+        420,
+        780
+      );
     }
 
     // CRT Scanlines
@@ -493,9 +513,9 @@ export const ArcadeCabinet3D: React.FC<{
       bgGrad.addColorStop(0.5, '#b91c1c');
       bgGrad.addColorStop(1, '#450a0a');
     } else {
-      bgGrad.addColorStop(0, '#6b21a8');
-      bgGrad.addColorStop(0.5, '#a855f7');
-      bgGrad.addColorStop(1, '#6b21a8');
+      bgGrad.addColorStop(0, config.theme.marqueeBg || config.theme.cabinetColor);
+      bgGrad.addColorStop(0.5, config.theme.secondaryColor || config.theme.cabinetColor);
+      bgGrad.addColorStop(1, config.theme.marqueeBg || config.theme.cabinetColor);
     }
 
     ctx.fillStyle = bgGrad;
@@ -515,7 +535,8 @@ export const ArcadeCabinet3D: React.FC<{
     ctx.fillStyle = config.id === 'number-railway' || config.id === 'blueprint-blitz' || config.id === 'graphworks' ? '#e0f2fe' : '#fef08a';
     ctx.font = 'bold 52px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`★ CABINET #${config.number}  •  ${config.grade.toUpperCase()} ★`, 1024, 118);
+    const subPrefix = config.logoEmoji ? `${config.logoEmoji} ` : '★ ';
+    ctx.fillText(`${subPrefix}CABINET #${config.number}  •  ${config.grade.toUpperCase()} ★`, 1024, 118);
 
     // 2. Main Game Title in Ultra-Legible, Bold Pure White Font with Soft Shadow
     const titleLen = config.title.length;
@@ -561,7 +582,7 @@ export const ArcadeCabinet3D: React.FC<{
       ? '#064e3b'
       : config.id === 'ratio-rush'
       ? '#7f1d1d'
-      : config.theme.marqueeBg || '#1e293b';
+      : config.theme.screenBezelColor || config.theme.coinDoorColor || '#1e293b';
 
     ctx.fillStyle = pillBg;
     ctx.beginPath();
@@ -673,6 +694,25 @@ export const ArcadeCabinet3D: React.FC<{
 
   const handleClick = (e: any) => {
     e.stopPropagation();
+    if (e.delta > 6) return; // R3F still fires click after a drag-to-look; ignore it
+
+    if (config.subject === 'sst' || config.subject === 'science') {
+      if (config.status === 'active' && config.route !== '#') {
+        soundManager.playArcadeGameStart();
+        if (onSelect) {
+          onSelect(config.id);
+        } else {
+          setTimeout(() => router.push(config.route), 200);
+        }
+      } else {
+        soundManager.playClick();
+        if (onSelect) {
+          onSelect(config.id);
+        }
+      }
+      return;
+    }
+
     if (config.status === 'active' && config.route !== '#') {
       soundManager.playArcadeGameStart();
       if (onSelect) {
@@ -689,7 +729,7 @@ export const ArcadeCabinet3D: React.FC<{
     }
   };
 
-  const activeScreenTexture = config.status === 'active' ? (screenTex || proceduralScreenTexture) : proceduralScreenTexture;
+  const activeScreenTexture = screenTex || proceduralScreenTexture;
   const sideArtTexture = screenTex || proceduralSideArtTexture;
 
   return (
@@ -1064,6 +1104,7 @@ export const ArcadeCabinet3D: React.FC<{
           >
             {/* Header Tag */}
             <div className="flex items-center gap-1 text-[8.5px] font-black font-game tracking-wider uppercase text-slate-500 leading-none">
+              {config.logoEmoji && <span>{config.logoEmoji}</span>}
               <span>CAB #{config.number}</span>
               <span>•</span>
               <span className="text-amber-600 font-bold">{config.grade}</span>
